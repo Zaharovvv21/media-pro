@@ -57,8 +57,12 @@ class MediaProApiTests(unittest.TestCase):
 
     def test_webhook_ignores_non_admin_callback(self):
         service.ADMIN_CHAT_ID = "12345"
+        created = self.client.post("/api/orders", json={
+            "name": "Test", "contact": "@test", "service": "Видео и монтаж"
+        })
+        order_id = created.get_json()["order_id"]
         payload = {"callback_query": {
-            "id": "callback-1", "data": "status:1:done",
+            "id": "callback-1", "data": f"status:{order_id}:done",
             "from": {"id": 99999},
             "message": {"chat": {"id": 12345}, "message_id": 7}
         }}
@@ -68,8 +72,8 @@ class MediaProApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         with service.db() as conn:
-            row = conn.execute("SELECT status FROM orders WHERE id=1").fetchone()
-        self.assertIsNone(row)
+            row = conn.execute("SELECT status FROM orders WHERE id=?", (order_id,)).fetchone()
+        self.assertEqual(row["status"], "new")
 
 if __name__ == "__main__":
     unittest.main()
