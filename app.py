@@ -9,7 +9,7 @@ BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 ADMIN_CHAT_ID = os.getenv('ADMIN_CHAT_ID', '')
 ADMIN_API_KEY = os.getenv('ADMIN_API_KEY', '')
 WEBHOOK_SECRET = os.getenv('WEBHOOK_SECRET', '')
-ALLOWED_ORIGIN = os.getenv('ALLOWED_ORIGIN', '*')
+ALLOWED_ORIGIN = os.getenv('ALLOWED_ORIGIN', '')
 STATUSES = {'new': 'Новый', 'in_progress': 'В работе', 'done': 'Завершён', 'cancelled': 'Отменён'}
 SERVICES = {'Видео и монтаж', 'SMM и оформление', 'Логотипы и дизайн', 'Telegram-боты', 'Сайты и приложения'}
 
@@ -33,8 +33,8 @@ def require_admin():
 @app.after_request
 def cors(response):
     origin = request.headers.get('Origin', '')
-    if ALLOWED_ORIGIN == '*' or origin == ALLOWED_ORIGIN:
-        response.headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGIN if ALLOWED_ORIGIN == '*' else origin
+    if origin and ALLOWED_ORIGIN and origin == ALLOWED_ORIGIN:
+        response.headers['Access-Control-Allow-Origin'] = origin
         response.headers['Vary'] = 'Origin'
     response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, X-Telegram-Bot-Api-Secret-Token'
     response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, OPTIONS'
@@ -111,7 +111,9 @@ def telegram_webhook():
     callback = update.get('callback_query') or {}
     data = callback.get('data', '')
     user_id = str((callback.get('from') or {}).get('id', ''))
-    if not ADMIN_CHAT_ID or user_id != str(ADMIN_CHAT_ID):
+    message_chat_id = str(((callback.get('message') or {}).get('chat') or {}).get('id', ''))
+    if (not ADMIN_CHAT_ID or user_id != str(ADMIN_CHAT_ID)
+            or message_chat_id != str(ADMIN_CHAT_ID)):
         return jsonify(ok=True)
     if data.startswith('status:'):
         try:
