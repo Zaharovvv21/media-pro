@@ -1,6 +1,9 @@
 import os
 import tempfile
 import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 import app as service
 
 class MediaProApiTests(unittest.TestCase):
