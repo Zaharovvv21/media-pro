@@ -33,6 +33,15 @@ After deployment:
 3. Host `index.html` and `admin.html` over HTTPS. Keep the admin page private and do not share its API key.
 4. Verify `/health`, submit a test order, confirm the Telegram message, update its status, and verify database persistence after a service restart.
 
+## Publish the customer website with GitHub Pages
+1. Open repository Settings → Pages.
+2. Under Build and deployment, choose GitHub Actions as the source.
+3. Open Actions → Publish MEDIA PRO website → Run workflow, select the `feature/backend-setup` branch, and start it.
+4. After the workflow succeeds, use the published HTTPS address shown in the deployment summary.
+5. The public website bundle is isolated in `site/`; the admin dashboard and backend source are not included.
+
+The first automated attempt confirmed that Pages is not enabled for this repository yet. A repository owner must choose GitHub Actions in Settings → Pages before the manual deployment can run.
+
 ## Install on Android (PWA)
 1. Host the customer web files (`index.html`, `manifest.webmanifest`, `sw.js`, `icon.svg`) at the site root over HTTPS.
 2. Open the site in Chrome on Android.
