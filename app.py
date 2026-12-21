@@ -68,7 +68,7 @@ def create_order():
                       'reply_markup': {'inline_keyboard': [[
                           {'text': 'В работе', 'callback_data': f'status:{order_id}:in_progress'},
                           {'text': 'Завершён', 'callback_data': f'status:{order_id}:done'}],
-                          [{'text': 'Отменён', 'callback_data': f'status:{order_id}:cancelled'}]}}, timeout=12)
+                          [{'text': 'Отменён', 'callback_data': f'status:{order_id}:cancelled'}]]}}, timeout=12)
             resp.raise_for_status()
         except requests.RequestException:
             app.logger.exception('Order saved, but Telegram notification failed')
