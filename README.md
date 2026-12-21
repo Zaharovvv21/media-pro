@@ -3,7 +3,8 @@
 Russian-language digital studio landing page and Flask API for receiving customer requests.
 
 ## Included
-- `index.html`: customer-facing mobile web app.
+- `index.html`: customer-facing mobile web app / installable PWA shell.
+- `manifest.webmanifest`, `sw.js`, `icon.svg`: Android-friendly install metadata, offline app shell and brand icon.
 - `app.py`: Flask API, SQLite order storage, Telegram notifications and webhook callback handling.
 - `admin.html`: admin dashboard protected by an API key.
 - `tests/test_app.py`: basic automated API tests.
@@ -31,6 +32,12 @@ After deployment:
 2. Set `API_BASE` in `index.html` to the deployed HTTPS API origin.
 3. Host `index.html` and `admin.html` over HTTPS. Keep the admin page private and do not share its API key.
 4. Verify `/health`, submit a test order, confirm the Telegram message, update its status, and verify database persistence after a service restart.
+
+## Install on Android (PWA)
+1. Host the customer web files (`index.html`, `manifest.webmanifest`, `sw.js`, `icon.svg`) at the site root over HTTPS.
+2. Open the site in Chrome on Android.
+3. Use the browser menu → Install app / Add to Home screen (the exact label depends on the browser).
+4. This creates an installable web app shortcut, not a signed APK. A signed Android APK/AAB still requires a separate Android packaging and signing step after the public HTTPS site is ready.
 
 ## Important limitations
 This is a backend starter, not a live production service. Hosting has not been configured, no secrets have been entered, no Telegram webhook has been registered, and no live end-to-end deployment test has been performed. SQLite must be placed on persistent storage. Before a public commercial launch, add rate limiting, abuse protection, backups, audit history, privacy/retention controls, and preferably managed PostgreSQL for multi-client scale.
