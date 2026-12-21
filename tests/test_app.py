@@ -21,6 +21,19 @@ class MediaProApiTests(unittest.TestCase):
         if os.path.exists(self.db_path):
             os.remove(self.db_path)
 
+    def test_customer_and_admin_pages_are_served(self):
+        customer = self.client.get("/")
+        admin = self.client.get("/admin")
+        self.assertEqual(customer.status_code, 200)
+        self.assertIn(b"MEDIA PRO", customer.data)
+        self.assertEqual(admin.status_code, 200)
+        self.assertIn(b"ADMIN", admin.data)
+
+    def test_pwa_assets_are_served(self):
+        for path in ("/manifest.webmanifest", "/sw.js", "/icon.svg"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+
     def test_health(self):
         r = self.client.get("/health")
         self.assertEqual(r.status_code, 200)
