@@ -7,14 +7,17 @@ class MediaProApiTests(unittest.TestCase):
     def setUp(self):
         handle, self.db_path = tempfile.mkstemp(suffix=".sqlite3")
         os.close(handle)
-        self.old = (service.DB_PATH, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID)
+        self.old = (service.DB_PATH, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID,
+                    service.ALLOWED_ORIGIN, service.WEBHOOK_SECRET)
         service.DB_PATH, service.ADMIN_API_KEY = self.db_path, "test-admin-key"
         service.BOT_TOKEN, service.ADMIN_CHAT_ID = "", ""
+        service.ALLOWED_ORIGIN, service.WEBHOOK_SECRET = "https://studio.example", "test-webhook-secret"
         service.init_db()
         self.client = service.app.test_client()
 
     def tearDown(self):
-        service.DB_PATH, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID = self.old
+        (service.DB_PATH, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID,
+         service.ALLOWED_ORIGIN, service.WEBHOOK_SECRET) = self.old
         if os.path.exists(self.db_path):
             os.remove(self.db_path)
 
@@ -43,8 +46,30 @@ class MediaProApiTests(unittest.TestCase):
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(updated.get_json()["status"], "in_progress")
 
+    def test_cors_allows_only_configured_origin(self):
+        allowed = self.client.get("/health", headers={"Origin": "https://studio.example"})
+        denied = self.client.get("/health", headers={"Origin": "https://other.example"})
+        self.assertEqual(allowed.headers.get("Access-Control-Allow-Origin"), "https://studio.example")
+        self.assertIsNone(denied.headers.get("Access-Control-Allow-Origin"))
+
     def test_webhook_requires_secret(self):
         self.assertEqual(self.client.post("/telegram/webhook", json={}).status_code, 403)
+
+    def test_webhook_ignores_non_admin_callback(self):
+        service.ADMIN_CHAT_ID = "12345"
+        payload = {"callback_query": {
+            "id": "callback-1", "data": "status:1:done",
+            "from": {"id": 99999},
+            "message": {"chat": {"id": 12345}, "message_id": 7}
+        }}
+        response = self.client.post(
+            "/telegram/webhook", json=payload,
+            headers={"X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"}
+        )
+        self.assertEqual(response.status_code, 200)
+        with service.db() as conn:
+            row = conn.execute("SELECT status FROM orders WHERE id=1").fetchone()
+        self.assertIsNone(row)
 
 if __name__ == "__main__":
     unittest.main()
