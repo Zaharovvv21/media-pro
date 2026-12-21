@@ -3,9 +3,9 @@
 Russian-language digital studio landing page and Flask API for receiving customer requests.
 
 ## Included
-- `index.html`: customer-facing mobile web app / installable PWA shell.
+- `index.html`: customer-facing mobile web app / installable PWA shell, served by Flask at `/`.
 - `manifest.webmanifest`, `sw.js`, `icon.svg`: Android-friendly install metadata, offline app shell and brand icon.
-- `app.py`: Flask API, SQLite order storage, Telegram notifications and webhook callback handling.
+- `app.py`: Flask API, SQLite order storage, Telegram notifications and webhook callback handling; also serves the customer app at `/`, admin dashboard at `/admin`, and PWA assets.
 - `admin.html`: admin dashboard protected by an API key.
 - `tests/test_app.py`: basic automated API tests.
 - `.env.example`: required environment variable names only; never commit real secrets.
@@ -29,11 +29,11 @@ Set these variables in the hosting provider's secret/environment settings:
 
 After deployment:
 1. Set Telegram webhook to `https://YOUR_API_HOST/telegram/webhook`, with Telegram's `secret_token` equal to `WEBHOOK_SECRET`.
-2. Set `API_BASE` in `index.html` to the deployed HTTPS API origin.
+2. The customer website and API share the same Render HTTPS origin; `API_BASE` is detected automatically. Open `/` for the customer app and `/admin` for the admin dashboard.
 3. Host `index.html` and `admin.html` over HTTPS. Keep the admin page private and do not share its API key.
 4. Verify `/health`, submit a test order, confirm the Telegram message, update its status, and verify database persistence after a service restart.
 
-## Publish the customer website with GitHub Pages
+## Optional: publish the customer website separately with GitHub Pages
 1. Open repository Settings → Pages.
 2. Under Build and deployment, choose GitHub Actions as the source.
 3. Open Actions → Publish MEDIA PRO website → Run workflow, select the `feature/backend-setup` branch, and start it.
