@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#090909"/>
+<rect x="22" y="22" width="468" height="468" rx="96" fill="none" stroke="#d6ad55" stroke-width="8"/>
+<path d="M116 154h280M116 256h280M116 358h280" stroke="#332818" stroke-width="3"/>
+<text x="256" y="286" text-anchor="middle" font-family="Arial,sans-serif" font-size="154" font-weight="800" letter-spacing="-10" fill="#d6ad55">MP</text>
+<text x="256" y="386" text-anchor="middle" font-family="Arial,sans-serif" font-size="34" font-weight="700" letter-spacing="9" fill="#f7f4ed">MEDIA PRO</text>
+</svg>
