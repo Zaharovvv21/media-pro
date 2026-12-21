@@ -1,2 +1,36 @@
-# media-pro
-MEDIA PRO — Digital Studio Android App
+# MEDIA PRO 1.0 — backend starter
+
+Russian-language digital studio landing page and Flask API for receiving customer requests.
+
+## Included
+- `index.html`: customer-facing mobile web app.
+- `app.py`: Flask API, SQLite order storage, Telegram notifications and webhook callback handling.
+- `admin.html`: admin dashboard protected by an API key.
+- `tests/test_app.py`: basic automated API tests.
+- `.env.example`: required environment variable names only; never commit real secrets.
+- `Procfile`: Gunicorn start command.
+
+## Local setup
+1. Install Python 3.11+.
+2. Run `python -m pip install -r requirements.txt`.
+3. Copy `.env.example` to `.env` and set strong unique secrets.
+4. Run `python app.py`.
+5. Check `http://127.0.0.1:8000/health`.
+
+## Deployment configuration
+Set these variables in the hosting provider's secret/environment settings:
+- `BOT_TOKEN`: Telegram bot token.
+- `ADMIN_CHAT_ID`: numeric Telegram administrator chat/user ID. The administrator must first open the bot and press Start.
+- `ADMIN_API_KEY`: long random secret for the admin dashboard.
+- `WEBHOOK_SECRET`: long random secret for Telegram webhook verification.
+- `ALLOWED_ORIGIN`: exact HTTPS origin hosting the customer page; do not use `*` in production.
+- `DATABASE_PATH`: path on persistent mounted storage, e.g. `/var/data/media_pro.db`.
+
+After deployment:
+1. Set Telegram webhook to `https://YOUR_API_HOST/telegram/webhook`, with Telegram's `secret_token` equal to `WEBHOOK_SECRET`.
+2. Set `API_BASE` in `index.html` to the deployed HTTPS API origin.
+3. Host `index.html` and `admin.html` over HTTPS. Keep the admin page private and do not share its API key.
+4. Verify `/health`, submit a test order, confirm the Telegram message, update its status, and verify database persistence after a service restart.
+
+## Important limitations
+This is a backend starter, not a live production service. Hosting has not been configured, no secrets have been entered, no Telegram webhook has been registered, and no live end-to-end deployment test has been performed. SQLite must be placed on persistent storage. Before a public commercial launch, add rate limiting, abuse protection, backups, audit history, privacy/retention controls, and preferably managed PostgreSQL for multi-client scale.
