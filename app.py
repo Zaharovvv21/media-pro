@@ -1,6 +1,6 @@
 import os, sqlite3, html, hmac
 from datetime import datetime, timezone
-from flask import Flask, request, jsonify, abort
+from flask import Flask, request, jsonify, abort, send_from_directory
 import requests
 
 app = Flask(__name__)
@@ -73,6 +73,32 @@ def create_order():
         except requests.RequestException:
             app.logger.exception('Order saved, but Telegram notification failed')
     return jsonify(ok=True, order_id=order_id, status='new'), 201
+
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+@app.route('/', methods=['GET'])
+def customer_site():
+    return send_from_directory(ROOT_DIR, 'index.html')
+
+@app.route('/admin', methods=['GET'])
+def admin_site():
+    return send_from_directory(ROOT_DIR, 'admin.html')
+
+@app.route('/manifest.webmanifest', methods=['GET'])
+def pwa_manifest():
+    return send_from_directory(ROOT_DIR, 'manifest.webmanifest')
+
+@app.route('/sw.js', methods=['GET'])
+def service_worker():
+    response = send_from_directory(ROOT_DIR, 'sw.js')
+    response.headers['Service-Worker-Allowed'] = '/'
+    response.headers['Cache-Control'] = 'no-cache'
+    return response
+
+@app.route('/icon.svg', methods=['GET'])
+def app_icon():
+    return send_from_directory(ROOT_DIR, 'icon.svg')
 
 @app.route('/health', methods=['GET'])
 def health():
