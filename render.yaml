@@ -1,0 +1,24 @@
+# Starter template only. Free instances do not provide persistent storage for SQLite.
+# Configure a persistent disk and a matching DATABASE_PATH before accepting real orders.
+services:
+  - type: web
+    name: media-pro-backend
+    runtime: python
+    plan: free
+    branch: feature/backend-setup
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ADMIN_API_KEY
+        sync: false
+      - key: ADMIN_CHAT_ID
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: DATABASE_PATH
+        sync: false

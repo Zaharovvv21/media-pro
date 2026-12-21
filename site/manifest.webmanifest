@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "MEDIA PRO — Digital Studio",
+  "short_name": "MEDIA PRO",
+  "description": "Услуги цифровой студии MEDIA PRO",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090909",
+  "theme_color": "#090909",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
