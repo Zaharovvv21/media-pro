@@ -1,4 +1,4 @@
-import os, sqlite3, secrets, html
+import os, sqlite3, html, hmac
 from datetime import datetime, timezone
 from flask import Flask, request, jsonify, abort
 import requests
@@ -7,10 +7,11 @@ app = Flask(__name__)
 DB_PATH = os.getenv('DATABASE_PATH', 'media_pro.db')
 BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 ADMIN_CHAT_ID = os.getenv('ADMIN_CHAT_ID', '')
+ADMIN_API_KEY = os.getenv('ADMIN_API_KEY', '')
 WEBHOOK_SECRET = os.getenv('WEBHOOK_SECRET', '')
 ALLOWED_ORIGIN = os.getenv('ALLOWED_ORIGIN', '*')
-
 STATUSES = {'new': 'Новый', 'in_progress': 'В работе', 'done': 'Завершён', 'cancelled': 'Отменён'}
+SERVICES = {'Видео и монтаж', 'SMM и оформление', 'Логотипы и дизайн', 'Telegram-боты', 'Сайты и приложения'}
 
 def db():
     conn = sqlite3.connect(DB_PATH)
@@ -20,10 +21,14 @@ def db():
 def init_db():
     with db() as conn:
         conn.execute('''CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL, contact TEXT NOT NULL, service TEXT NOT NULL,
-            details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new',
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, contact TEXT NOT NULL,
+            service TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new',
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
+
+def require_admin():
+    supplied = request.headers.get('X-Admin-Key', '')
+    if not ADMIN_API_KEY or not supplied or not hmac.compare_digest(supplied, ADMIN_API_KEY):
+        abort(401)
 
 @app.after_request
 def cors(response):
@@ -31,8 +36,9 @@ def cors(response):
     if ALLOWED_ORIGIN == '*' or origin == ALLOWED_ORIGIN:
         response.headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGIN if ALLOWED_ORIGIN == '*' else origin
         response.headers['Vary'] = 'Origin'
-    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Telegram-Bot-Api-Secret-Token'
-    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, X-Telegram-Bot-Api-Secret-Token'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, OPTIONS'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
 
 @app.route('/api/orders', methods=['POST', 'OPTIONS'])
@@ -44,12 +50,12 @@ def create_order():
     contact = str(data.get('contact', '')).strip()[:120]
     service = str(data.get('service', '')).strip()[:100]
     details = str(data.get('details', '')).strip()[:2000]
-    allowed_services = {'Видео и монтаж', 'SMM и оформление', 'Логотипы и дизайн', 'Telegram-боты', 'Сайты и приложения'}
-    if not name or not contact or service not in allowed_services:
+    if not name or not contact or service not in SERVICES:
         return jsonify(error='Проверьте имя, контакт и выбранную услугу.'), 400
     now = datetime.now(timezone.utc).isoformat()
     with db() as conn:
-        cur = conn.execute('INSERT INTO orders(name,contact,service,details,created_at,updated_at) VALUES(?,?,?,?,?,?)', (name, contact, service, details, now, now))
+        cur = conn.execute('INSERT INTO orders(name,contact,service,details,created_at,updated_at) VALUES(?,?,?,?,?,?)',
+                           (name, contact, service, details, now, now))
         order_id = cur.lastrowid
     if BOT_TOKEN and ADMIN_CHAT_ID:
         message = (f"<b>Новая заявка MEDIA PRO №{order_id}</b>\n"
@@ -57,8 +63,13 @@ def create_order():
                    f"Услуга: {html.escape(service)}\nЗадача: {html.escape(details or 'Не указана')}\n"
                    f"Статус: {STATUSES['new']}")
         try:
-            requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/sendMessage',
-                          json={'chat_id': ADMIN_CHAT_ID, 'text': message, 'parse_mode': 'HTML', 'reply_markup': {'inline_keyboard': [[{'text': 'В работе', 'callback_data': f'status:{order_id}:in_progress'}, {'text': 'Завершён', 'callback_data': f'status:{order_id}:done'}], [{'text': 'Отменён', 'callback_data': f'status:{order_id}:cancelled'}]]}}, timeout=12).raise_for_status()
+            resp = requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/sendMessage',
+                json={'chat_id': ADMIN_CHAT_ID, 'text': message, 'parse_mode': 'HTML',
+                      'reply_markup': {'inline_keyboard': [[
+                          {'text': 'В работе', 'callback_data': f'status:{order_id}:in_progress'},
+                          {'text': 'Завершён', 'callback_data': f'status:{order_id}:done'}],
+                          [{'text': 'Отменён', 'callback_data': f'status:{order_id}:cancelled'}]}}, timeout=12)
+            resp.raise_for_status()
         except requests.RequestException:
             app.logger.exception('Order saved, but Telegram notification failed')
     return jsonify(ok=True, order_id=order_id, status='new'), 201
@@ -66,6 +77,31 @@ def create_order():
 @app.route('/health', methods=['GET'])
 def health():
     return jsonify(ok=True, service='MEDIA PRO API')
+
+@app.route('/api/admin/orders', methods=['GET', 'OPTIONS'])
+def list_orders():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    require_admin()
+    with db() as conn:
+        rows = conn.execute('SELECT * FROM orders ORDER BY id DESC LIMIT 200').fetchall()
+    return jsonify(orders=[dict(row) for row in rows])
+
+@app.route('/api/admin/orders/<int:order_id>', methods=['PATCH', 'OPTIONS'])
+def update_order(order_id):
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    require_admin()
+    data = request.get_json(silent=True) or {}
+    status = data.get('status')
+    if status not in STATUSES:
+        return jsonify(error='Недопустимый статус.'), 400
+    now = datetime.now(timezone.utc).isoformat()
+    with db() as conn:
+        cur = conn.execute('UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
+        if cur.rowcount == 0:
+            return jsonify(error='Заявка не найдена.'), 404
+    return jsonify(ok=True, order_id=order_id, status=status)
 
 @app.route('/telegram/webhook', methods=['POST'])
 def telegram_webhook():
@@ -86,23 +122,18 @@ def telegram_webhook():
             now = datetime.now(timezone.utc).isoformat()
             with db() as conn:
                 conn.execute('UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
-            requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery', json={'callback_query_id': callback.get('id'), 'text': f'Статус: {STATUSES[status]}'}, timeout=8)
+            requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery',
+                json={'callback_query_id': callback.get('id'), 'text': f'Статус: {STATUSES[status]}'}, timeout=8).raise_for_status()
             msg = callback.get('message') or {}
             chat_id = (msg.get('chat') or {}).get('id')
             message_id = msg.get('message_id')
             if chat_id and message_id:
-                requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/editMessageReplyMarkup', json={'chat_id': chat_id, 'message_id': message_id, 'reply_markup': {'inline_keyboard': []}}, timeout=8)
+                requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/editMessageReplyMarkup',
+                    json={'chat_id': chat_id, 'message_id': message_id, 'reply_markup': {'inline_keyboard': []}}, timeout=8)
         except (ValueError, requests.RequestException):
             app.logger.exception('Could not update order status')
     return jsonify(ok=True)
 
-# Admin notification uses status buttons. The webhook endpoint can be enabled after deployment.
-@app.route('/api/orders/<int:order_id>', methods=['GET'])
-def get_order(order_id):
-    # Deliberately disabled until a separately authenticated admin interface is configured.
-    return jsonify(error='Admin API is not enabled in this starter build.'), 501
-
 init_db()
-
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=int(os.getenv('PORT', '8000')))
