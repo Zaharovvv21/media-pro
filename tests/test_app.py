@@ -21,6 +21,15 @@ class MediaProApiTests(unittest.TestCase):
         if os.path.exists(self.db_path):
             os.remove(self.db_path)
 
+    def test_customer_page_uses_same_origin_api(self):
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn("const API_BASE = window.location.origin;", page)
+        self.assertNotIn("PASTE_YOUR_BACKEND_HTTPS_URL_HERE", page)
+
+    def test_render_deploys_main_branch(self):
+        config = (ROOT / "render.yaml").read_text(encoding="utf-8")
+        self.assertIn("branch: main", config)
+
     def test_customer_and_admin_pages_are_served(self):
         customer = self.client.get("/")
         admin = self.client.get("/admin")
