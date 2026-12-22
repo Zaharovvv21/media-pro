@@ -25,7 +25,7 @@ Set these variables in the hosting provider's secret/environment settings:
 - `ADMIN_API_KEY`: long random secret for the admin dashboard.
 - `WEBHOOK_SECRET`: long random secret for Telegram webhook verification.
 - `ALLOWED_ORIGIN`: exact HTTPS origin hosting the customer page; do not use `*` in production.
-- `DATABASE_PATH`: path on persistent mounted storage, e.g. `/var/data/media_pro.db`.
+- `DATABASE_PATH`: path on persistent mounted storage, e.g. `/var/data/media_pro.db`. On Render, this must be the path inside a persistent disk mount; the app now refuses to start on Render if this variable is missing.
 
 After deployment:
 1. Set Telegram webhook to `https://YOUR_API_HOST/telegram/webhook`, with Telegram's `secret_token` equal to `WEBHOOK_SECRET`.
