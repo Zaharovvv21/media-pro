@@ -19,41 +19,32 @@ Russian-language digital studio website/PWA and Flask API for receiving customer
 
 ## Database setup with the existing Neon project (free tier)
 
-The project is already prepared with a PostgreSQL database on Neon:
+The PostgreSQL database is already prepared in Neon:
 - Project: `twilight-cloud-42830434`
 - Branch: `br-nameless-rain-bhbvc2z3`
 - Region: Frankfurt (`aws-eu-central-1`)
 - Table: `public.orders` (created and schema-checked)
 
-To connect the Render web service:
-1. Open the Neon project and select the `production` branch.
-2. Open **Connect** and choose the PostgreSQL connection string for the `neondb` database.
-3. Copy the connection string privately. Never paste it into GitHub, source code, screenshots, or chat.
-4. In Render → the `media-pro-backend` service → **Environment**, add `DATABASE_URL` and paste the Neon connection string as its value.
-5. Save changes and redeploy. The app will use PostgreSQL when `DATABASE_URL` is set.
-6. Verify `https://YOUR-SERVICE.onrender.com/health` returns JSON with `"ok": true` and `"database": "ok"`.
+When creating the Render Blueprint, Render will ask for `DATABASE_URL`. In Neon, open the `production` branch → **Connect** → choose the `neondb` connection string, then paste it directly into Render's secret field. Never paste it into GitHub, screenshots, or chat. The Blueprint generates `ADMIN_API_KEY` automatically; optional Telegram variables are initially blank.
 
-Do not create a second paid database in Render. The existing Neon database is the intended database for this deployment. Keep its connection string private.
+Do not create a second paid database in Render. The existing Neon database is intended for this deployment.
 
-## Render web service settings
-- Runtime: Python
-- Branch: `main`
-- Build command: `pip install -r requirements.txt`
-- Start command: `gunicorn app:app --bind 0.0.0.0:$PORT`
-- Health check path: `/health`
+## Render deployment settings
 
-Environment variables to configure in Render:
-- `DATABASE_URL`: Internal Database URL from the Render PostgreSQL database.
-- `BOT_TOKEN`: Telegram bot token (secret).
-- `ADMIN_CHAT_ID`: numeric admin Telegram chat/user ID.
-- `ADMIN_API_KEY`: long random secret for the admin dashboard.
-- `WEBHOOK_SECRET`: long random secret for Telegram webhook verification.
-- `ALLOWED_ORIGIN`: exact HTTPS origin of the customer app. If app and API share the same Render service, this can be the service origin.
+The root `render.yaml` defines a free Python web service in Frankfurt:
+- Build: `pip install -r requirements.txt`
+- Start: `gunicorn app:app --bind 0.0.0.0:$PORT`
+- Health check: `/health`
+- Required secret: `DATABASE_URL` (Neon)
+- Generated secret: `ADMIN_API_KEY`
+
+After deployment, verify `https://YOUR-SERVICE.onrender.com/health` returns JSON with `"ok": true` and `"database": "ok"`.
 
 ## After deployment
+
 1. Open `/` for the customer app and `/admin` for the admin dashboard.
-2. Set Telegram webhook to `https://YOUR-SERVICE.onrender.com/telegram/webhook`, with Telegram's `secret_token` equal to `WEBHOOK_SECRET`.
-3. Submit a test order, verify the Telegram notification, update its status, and confirm the order remains after a redeploy/restart.
+2. Telegram notifications are not active until a bot token and admin chat ID are configured.
+3. Submit a test order and confirm it remains after a restart.
 4. Keep the admin dashboard key private.
 
 ## Android installation
