@@ -31,6 +31,26 @@ class MediaProApiTests(unittest.TestCase):
         self.assertIn(b"ADMIN", admin.data)
         self.assertIn(b"api.value=window.location.origin", admin.data)
 
+    def test_postgres_query_adapter_uses_psycopg_placeholders(self):
+        class RecordingConnection:
+            query = None
+            params = None
+
+            def execute(self, query, params=()):
+                self.query = query
+                self.params = params
+                return self
+
+        old_url = service.DATABASE_URL
+        try:
+            service.DATABASE_URL = "postgresql://example.invalid/media_pro"
+            connection = RecordingConnection()
+            service.execute(connection, "SELECT * FROM orders WHERE id=?", (17,))
+            self.assertEqual(connection.query, "SELECT * FROM orders WHERE id=%s")
+            self.assertEqual(connection.params, (17,))
+        finally:
+            service.DATABASE_URL = old_url
+
     def test_pwa_assets_are_served(self):
         for path in ("/manifest.webmanifest", "/sw.js", "/icon.svg"):
             response = self.client.get(path)
