@@ -40,7 +40,7 @@ The app selects PostgreSQL when `DATABASE_URL` is set and otherwise uses SQLite.
 ## Optional: publish the customer website separately with GitHub Pages
 1. Open repository Settings → Pages.
 2. Under Build and deployment, choose GitHub Actions as the source.
-3. Open Actions → Publish MEDIA PRO website → Run workflow, select the `feature/backend-setup` branch, and start it.
+3. Open Actions → Publish MEDIA PRO website → Run workflow, select the `main` branch, and start it.
 4. After the workflow succeeds, use the published HTTPS address shown in the deployment summary.
 5. The public website bundle is isolated in `site/`; the admin dashboard and backend source are not included.
 
