@@ -26,6 +26,7 @@ class MediaProApiTests(unittest.TestCase):
         admin = self.client.get("/admin")
         self.assertEqual(customer.status_code, 200)
         self.assertIn(b"MEDIA PRO", customer.data)
+        self.assertIn(b"const API_BASE = window.location.origin", customer.data)
         self.assertEqual(admin.status_code, 200)
         self.assertIn(b"ADMIN", admin.data)
 
