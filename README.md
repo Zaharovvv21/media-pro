@@ -17,15 +17,23 @@ Russian-language digital studio website/PWA and Flask API for receiving customer
 4. Set secrets in environment variables; never commit them.
 5. Run `python app.py` and check `http://127.0.0.1:8000/health`.
 
-## Render database setup (required before accepting real orders)
-1. In Render Dashboard choose **New + → PostgreSQL**.
-2. Create a database in the same region as the web service. For testing, choose a plan currently available to the account; check the price/expiry shown by Render before creating it.
-3. After creation, open the database's **Connect** page and copy its **Internal Database URL**. Keep it private.
-4. Open the `media-pro-backend` web service → **Environment** and add `DATABASE_URL` with that Internal Database URL as its value.
-5. Save changes and redeploy. The app creates its `orders` table automatically at startup.
+## Database setup with the existing Neon project (free tier)
+
+The project is already prepared with a PostgreSQL database on Neon:
+- Project: `twilight-cloud-42830434`
+- Branch: `br-nameless-rain-bhbvc2z3`
+- Region: Frankfurt (`aws-eu-central-1`)
+- Table: `public.orders` (created and schema-checked)
+
+To connect the Render web service:
+1. Open the Neon project and select the `production` branch.
+2. Open **Connect** and choose the PostgreSQL connection string for the `neondb` database.
+3. Copy the connection string privately. Never paste it into GitHub, source code, screenshots, or chat.
+4. In Render → the `media-pro-backend` service → **Environment**, add `DATABASE_URL` and paste the Neon connection string as its value.
+5. Save changes and redeploy. The app will use PostgreSQL when `DATABASE_URL` is set.
 6. Verify `https://YOUR-SERVICE.onrender.com/health` returns JSON with `"ok": true` and `"database": "ok"`.
 
-The app intentionally refuses to start on Render if neither `DATABASE_URL` nor a mounted persistent `DATABASE_PATH` is configured. Do not use SQLite on an ephemeral free web-service filesystem for customer orders.
+Do not create a second paid database in Render. The existing Neon database is the intended database for this deployment. Keep its connection string private.
 
 ## Render web service settings
 - Runtime: Python
