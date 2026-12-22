@@ -10,8 +10,10 @@ class MediaProApiTests(unittest.TestCase):
     def setUp(self):
         handle, self.db_path = tempfile.mkstemp(suffix=".sqlite3")
         os.close(handle)
-        self.old = (service.DB_PATH, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID,
+        self.old = (service.DB_PATH, service.DATABASE_URL, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID,
                     service.ALLOWED_ORIGIN, service.WEBHOOK_SECRET)
+        # Force isolated temporary SQLite for every test; never touch a configured hosted database.
+        service.DATABASE_URL = ""
         service.DB_PATH, service.ADMIN_API_KEY = self.db_path, "test-admin-key"
         service.BOT_TOKEN, service.ADMIN_CHAT_ID = "", ""
         service.ALLOWED_ORIGIN, service.WEBHOOK_SECRET = "https://studio.example", "test-webhook-secret"
@@ -19,7 +21,7 @@ class MediaProApiTests(unittest.TestCase):
         self.client = service.app.test_client()
 
     def tearDown(self):
-        (service.DB_PATH, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID,
+        (service.DB_PATH, service.DATABASE_URL, service.ADMIN_API_KEY, service.BOT_TOKEN, service.ADMIN_CHAT_ID,
          service.ALLOWED_ORIGIN, service.WEBHOOK_SECRET) = self.old
         if os.path.exists(self.db_path):
             os.remove(self.db_path)
