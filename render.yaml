@@ -1,10 +1,9 @@
-# Free Render web services have an ephemeral filesystem.
-# Use managed PostgreSQL (DATABASE_URL) or a persistent disk (DATABASE_PATH).
 services:
   - type: web
     name: media-pro-backend
     runtime: python
     plan: free
+    region: frankfurt
     branch: main
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
@@ -12,15 +11,13 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: DATABASE_PATH
-        sync: false
       - key: ADMIN_API_KEY
-        sync: false
-      - key: ADMIN_CHAT_ID
-        sync: false
+        generateValue: true
       - key: BOT_TOKEN
-        sync: false
+        value: ""
+      - key: ADMIN_CHAT_ID
+        value: ""
       - key: WEBHOOK_SECRET
-        sync: false
+        value: ""
       - key: ALLOWED_ORIGIN
-        sync: false
+        value: ""
