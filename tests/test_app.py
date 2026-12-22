@@ -40,6 +40,7 @@ class MediaProApiTests(unittest.TestCase):
         r = self.client.get("/health")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.get_json()["ok"])
+        self.assertEqual(r.get_json()["database"], "ok")
 
     def test_create_and_admin_list(self):
         r = self.client.post("/api/orders", json={"name":"Test","contact":"@test","service":"Видео и монтаж","details":"demo"})
