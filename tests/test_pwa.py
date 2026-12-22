@@ -20,12 +20,11 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn("serviceWorker.register('sw.js')", page)
         self.assertIn('href="icon.svg"', page)
 
-    def test_publication_folder_contains_only_customer_pwa_files(self):
-        site = ROOT / "public"
-        for name in ("index.html", "manifest.webmanifest", "sw.js", "icon.svg"):
-            self.assertTrue((site / name).is_file(), name)
-        self.assertFalse((site / "admin.html").exists())
-        self.assertEqual((site / "index.html").read_text(encoding="utf-8"),
+    def test_worker_public_assets_include_customer_app_and_admin_dashboard(self):
+        public = ROOT / "public"
+        for name in ("index.html", "manifest.webmanifest", "sw.js", "icon.svg", "admin.html"):
+            self.assertTrue((public / name).is_file(), name)
+        self.assertEqual((public / "index.html").read_text(encoding="utf-8"),
                          (ROOT / "index.html").read_text(encoding="utf-8"))
 
     def test_service_worker_does_not_cache_api_requests(self):
