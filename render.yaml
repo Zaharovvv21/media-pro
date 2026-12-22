@@ -1,5 +1,5 @@
-# Starter template only. Free instances do not provide persistent storage for SQLite.
-# Configure a persistent disk and a matching DATABASE_PATH before accepting real orders.
+# Free Render web services have an ephemeral filesystem.
+# Use managed PostgreSQL (DATABASE_URL) or a persistent disk (DATABASE_PATH).
 services:
   - type: web
     name: media-pro-backend
@@ -10,6 +10,10 @@ services:
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
     healthCheckPath: /health
     envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_PATH
+        sync: false
       - key: ADMIN_API_KEY
         sync: false
       - key: ADMIN_CHAT_ID
@@ -19,6 +23,4 @@ services:
       - key: WEBHOOK_SECRET
         sync: false
       - key: ALLOWED_ORIGIN
-        sync: false
-      - key: DATABASE_PATH
         sync: false
