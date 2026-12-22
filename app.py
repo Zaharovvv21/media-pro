@@ -80,9 +80,9 @@ def create_order():
                        (name, contact, service, details, now, now))
         order_id = cur.fetchone()['id']
     if BOT_TOKEN and ADMIN_CHAT_ID:
-        message = (f"<b>Новая заявка MEDIA PRO №{order_id}</b>\\n"
-                   f"Имя: {html.escape(name)}\\nКонтакт: {html.escape(contact)}\\n"
-                   f"Услуга: {html.escape(service)}\\nЗадача: {html.escape(details or 'Не указана')}\\n"
+        message = (f"<b>Новая заявка MEDIA PRO №{order_id}</b>\n"
+                   f"Имя: {html.escape(name)}\nКонтакт: {html.escape(contact)}\n"
+                   f"Услуга: {html.escape(service)}\nЗадача: {html.escape(details or 'Не указана')}\n"
                    f"Статус: {STATUSES['new']}")
         try:
             resp = requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/sendMessage',
