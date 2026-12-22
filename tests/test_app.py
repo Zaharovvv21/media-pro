@@ -31,9 +31,11 @@ class MediaProApiTests(unittest.TestCase):
         self.assertIn("const API_BASE = window.location.origin;", page)
         self.assertNotIn("PASTE_YOUR_BACKEND_HTTPS_URL_HERE", page)
 
-    def test_render_deploys_main_branch(self):
-        config = (ROOT / "render.yaml").read_text(encoding="utf-8")
-        self.assertIn("branch: main", config)
+    def test_cloudflare_worker_configuration(self):
+        config = (ROOT / "wrangler.jsonc").read_text(encoding="utf-8")
+        self.assertIn('"main": "src/worker.py"', config)
+        self.assertIn('"python_workers"', config)
+        self.assertIn('"binding": "ASSETS"', config)
 
     def test_customer_and_admin_pages_are_served(self):
         customer = self.client.get("/")
