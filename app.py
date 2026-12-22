@@ -2,9 +2,17 @@ import os, sqlite3, html, hmac
 from datetime import datetime, timezone
 from flask import Flask, request, jsonify, abort, send_from_directory
 import requests
+import psycopg
+from psycopg.rows import dict_row
 
 app = Flask(__name__)
-DB_PATH = os.getenv('DATABASE_PATH', 'media_pro.db')
+DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
+DB_PATH = os.getenv('DATABASE_PATH', 'media_pro.db').strip() or 'media_pro.db'
+# Render's local filesystem is ephemeral. Use a managed PostgreSQL URL or
+# explicitly mounted persistent storage; never silently store production orders
+# in the disposable container filesystem.
+if os.getenv('RENDER') and not DATABASE_URL and not os.getenv('DATABASE_PATH', '').strip():
+    raise RuntimeError('Set DATABASE_URL to a managed PostgreSQL database or DATABASE_PATH to a mounted persistent disk.')
 BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 ADMIN_CHAT_ID = os.getenv('ADMIN_CHAT_ID', '')
 ADMIN_API_KEY = os.getenv('ADMIN_API_KEY', '')
@@ -14,16 +22,30 @@ STATUSES = {'new': 'Новый', 'in_progress': 'В работе', 'done': 'За
 SERVICES = {'Видео и монтаж', 'SMM и оформление', 'Логотипы и дизайн', 'Telegram-боты', 'Сайты и приложения'}
 
 def db():
+    if DATABASE_URL:
+        return psycopg.connect(DATABASE_URL, row_factory=dict_row)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
+def execute(conn, query, params=()):
+    if DATABASE_URL:
+        query = query.replace('?', '%s')
+    return conn.execute(query, params)
+
 def init_db():
-    with db() as conn:
-        conn.execute('''CREATE TABLE IF NOT EXISTS orders (
+    if DATABASE_URL:
+        create_table = '''CREATE TABLE IF NOT EXISTS orders (
+            id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, contact TEXT NOT NULL,
+            service TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'''
+    else:
+        create_table = '''CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, contact TEXT NOT NULL,
             service TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new',
-            created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'''
+    with db() as conn:
+        execute(conn, create_table)
 
 def require_admin():
     supplied = request.headers.get('X-Admin-Key', '')
@@ -54,9 +76,9 @@ def create_order():
         return jsonify(error='Проверьте имя, контакт и выбранную услугу.'), 400
     now = datetime.now(timezone.utc).isoformat()
     with db() as conn:
-        cur = conn.execute('INSERT INTO orders(name,contact,service,details,created_at,updated_at) VALUES(?,?,?,?,?,?)',
-                           (name, contact, service, details, now, now))
-        order_id = cur.lastrowid
+        cur = execute(conn, 'INSERT INTO orders(name,contact,service,details,created_at,updated_at) VALUES(?,?,?,?,?,?) RETURNING id',
+                       (name, contact, service, details, now, now))
+        order_id = cur.fetchone()['id']
     if BOT_TOKEN and ADMIN_CHAT_ID:
         message = (f"<b>Новая заявка MEDIA PRO №{order_id}</b>\n"
                    f"Имя: {html.escape(name)}\nКонтакт: {html.escape(contact)}\n"
@@ -102,7 +124,13 @@ def app_icon():
 
 @app.route('/health', methods=['GET'])
 def health():
-    return jsonify(ok=True, service='MEDIA PRO API')
+    try:
+        with db() as conn:
+            execute(conn, 'SELECT 1').fetchone()
+    except (sqlite3.Error, psycopg.Error):
+        app.logger.exception('Database health check failed')
+        return jsonify(ok=False, service='MEDIA PRO API', database='unavailable'), 503
+    return jsonify(ok=True, service='MEDIA PRO API', database='ok')
 
 @app.route('/api/admin/orders', methods=['GET', 'OPTIONS'])
 def list_orders():
@@ -110,7 +138,7 @@ def list_orders():
         return ('', 204)
     require_admin()
     with db() as conn:
-        rows = conn.execute('SELECT * FROM orders ORDER BY id DESC LIMIT 200').fetchall()
+        rows = execute(conn, 'SELECT * FROM orders ORDER BY id DESC LIMIT 200').fetchall()
     return jsonify(orders=[dict(row) for row in rows])
 
 @app.route('/api/admin/orders/<int:order_id>', methods=['PATCH', 'OPTIONS'])
@@ -124,7 +152,7 @@ def update_order(order_id):
         return jsonify(error='Недопустимый статус.'), 400
     now = datetime.now(timezone.utc).isoformat()
     with db() as conn:
-        cur = conn.execute('UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
+        cur = execute(conn, 'UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
         if cur.rowcount == 0:
             return jsonify(error='Заявка не найдена.'), 404
     return jsonify(ok=True, order_id=order_id, status=status)
@@ -149,7 +177,7 @@ def telegram_webhook():
                 raise ValueError()
             now = datetime.now(timezone.utc).isoformat()
             with db() as conn:
-                conn.execute('UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
+                execute(conn, 'UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
             requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery',
                 json={'callback_query_id': callback.get('id'), 'text': f'Статус: {STATUSES[status]}'}, timeout=8).raise_for_status()
             msg = callback.get('message') or {}
