@@ -100,6 +100,58 @@ class MediaProApiTests(unittest.TestCase):
     def test_webhook_requires_secret(self):
         self.assertEqual(self.client.post("/telegram/webhook", json={}).status_code, 403)
 
+
+    def test_webhook_rejects_wrong_secret(self):
+        response = self.client.post(
+            "/telegram/webhook", json={},
+            headers={"X-Telegram-Bot-Api-Secret-Token": "wrong-secret"}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_callback_updates_existing_order(self):
+        from unittest.mock import patch, Mock
+        service.ADMIN_CHAT_ID = "12345"
+        service.BOT_TOKEN = "test-bot-token"
+        created = self.client.post("/api/orders", json={
+            "name": "Test", "contact": "@test", "service": "Видео и монтаж"
+        })
+        order_id = created.get_json()["order_id"]
+        payload = {"callback_query": {
+            "id": "callback-2", "data": f"status:{order_id}:done",
+            "from": {"id": 12345},
+            "message": {"chat": {"id": 12345}, "message_id": 8}
+        }}
+        with patch.object(service.requests, "post") as post:
+            post.return_value = Mock()
+            response = self.client.post(
+                "/telegram/webhook", json=payload,
+                headers={"X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"}
+            )
+        self.assertEqual(response.status_code, 200)
+        with service.db() as conn:
+            row = conn.execute("SELECT status FROM orders WHERE id=?", (order_id,)).fetchone()
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(post.call_count, 2)
+
+    def test_admin_callback_does_not_confirm_missing_order(self):
+        from unittest.mock import patch, Mock
+        service.ADMIN_CHAT_ID = "12345"
+        service.BOT_TOKEN = "test-bot-token"
+        payload = {"callback_query": {
+            "id": "callback-3", "data": "status:999999:done",
+            "from": {"id": 12345},
+            "message": {"chat": {"id": 12345}, "message_id": 9}
+        }}
+        with patch.object(service.requests, "post") as post:
+            post.return_value = Mock()
+            response = self.client.post(
+                "/telegram/webhook", json=payload,
+                headers={"X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.get_json()["order_found"])
+        post.assert_called_once()
+
     def test_webhook_ignores_non_admin_callback(self):
         service.ADMIN_CHAT_ID = "12345"
         created = self.client.post("/api/orders", json={

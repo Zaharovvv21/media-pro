@@ -159,7 +159,8 @@ def update_order(order_id):
 
 @app.route('/telegram/webhook', methods=['POST'])
 def telegram_webhook():
-    if not WEBHOOK_SECRET or request.headers.get('X-Telegram-Bot-Api-Secret-Token') != WEBHOOK_SECRET:
+    supplied_secret = request.headers.get('X-Telegram-Bot-Api-Secret-Token', '')
+    if not WEBHOOK_SECRET or not supplied_secret or not hmac.compare_digest(supplied_secret, WEBHOOK_SECRET):
         abort(403)
     update = request.get_json(silent=True) or {}
     callback = update.get('callback_query') or {}
@@ -177,7 +178,11 @@ def telegram_webhook():
                 raise ValueError()
             now = datetime.now(timezone.utc).isoformat()
             with db() as conn:
-                execute(conn, 'UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
+                cur = execute(conn, 'UPDATE orders SET status=?, updated_at=? WHERE id=?', (status, now, order_id))
+                if cur.rowcount == 0:
+                    requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery',
+                        json={'callback_query_id': callback.get('id'), 'text': 'Заявка не найдена.'}, timeout=8).raise_for_status()
+                    return jsonify(ok=True, order_found=False)
             requests.post(f'https://api.telegram.org/bot{BOT_TOKEN}/answerCallbackQuery',
                 json={'callback_query_id': callback.get('id'), 'text': f'Статус: {STATUSES[status]}'}, timeout=8).raise_for_status()
             msg = callback.get('message') or {}
