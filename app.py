@@ -4,7 +4,11 @@ from flask import Flask, request, jsonify, abort, send_from_directory
 import requests
 
 app = Flask(__name__)
-DB_PATH = os.getenv('DATABASE_PATH', 'media_pro.db')
+DB_PATH = os.getenv('DATABASE_PATH', 'media_pro.db').strip() or 'media_pro.db'
+# Render's local filesystem is ephemeral unless a persistent disk is mounted.
+# Refuse an unsafe default so production orders are not silently lost on restart.
+if os.getenv('RENDER') and not os.getenv('DATABASE_PATH', '').strip():
+    raise RuntimeError('DATABASE_PATH must point to a mounted persistent disk before deployment.')
 BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 ADMIN_CHAT_ID = os.getenv('ADMIN_CHAT_ID', '')
 ADMIN_API_KEY = os.getenv('ADMIN_API_KEY', '')
@@ -102,7 +106,13 @@ def app_icon():
 
 @app.route('/health', methods=['GET'])
 def health():
-    return jsonify(ok=True, service='MEDIA PRO API')
+    try:
+        with db() as conn:
+            conn.execute('SELECT 1').fetchone()
+    except sqlite3.Error:
+        app.logger.exception('Database health check failed')
+        return jsonify(ok=False, service='MEDIA PRO API', database='unavailable'), 503
+    return jsonify(ok=True, service='MEDIA PRO API', database='ok')
 
 @app.route('/api/admin/orders', methods=['GET', 'OPTIONS'])
 def list_orders():
