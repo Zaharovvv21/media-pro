@@ -29,6 +29,7 @@ class MediaProApiTests(unittest.TestCase):
         self.assertIn(b"const API_BASE = window.location.origin", customer.data)
         self.assertEqual(admin.status_code, 200)
         self.assertIn(b"ADMIN", admin.data)
+        self.assertIn(b"api.value=window.location.origin", admin.data)
 
     def test_pwa_assets_are_served(self):
         for path in ("/manifest.webmanifest", "/sw.js", "/icon.svg"):
