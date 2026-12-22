@@ -21,7 +21,7 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn('href="icon.svg"', page)
 
     def test_publication_folder_contains_only_customer_pwa_files(self):
-        site = ROOT / "site"
+        site = ROOT / "public"
         for name in ("index.html", "manifest.webmanifest", "sw.js", "icon.svg"):
             self.assertTrue((site / name).is_file(), name)
         self.assertFalse((site / "admin.html").exists())
