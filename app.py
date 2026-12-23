@@ -11,7 +11,7 @@ DB_PATH = os.getenv('DATABASE_PATH', 'media_pro.db').strip() or 'media_pro.db'
 # Render's local filesystem is ephemeral. Use a managed PostgreSQL URL or
 # explicitly mounted persistent storage; never silently store production orders
 # in the disposable container filesystem.
-if os.getenv('RENDER') and not DATABASE_URL and not os.getenv('DATABASE_PATH', '').strip():
+if os.getenv('RENDER_SERVICE_ID') and not DATABASE_URL and not os.getenv('DATABASE_PATH', '').strip():
     raise RuntimeError('Set DATABASE_URL to a managed PostgreSQL database or DATABASE_PATH to a mounted persistent disk.')
 BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 ADMIN_CHAT_ID = os.getenv('ADMIN_CHAT_ID', '')
@@ -46,6 +46,11 @@ def init_db():
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'''
     with db() as conn:
         execute(conn, create_table)
+
+# Ensure the existing managed database has the expected table when Gunicorn imports this module.
+# CREATE TABLE IF NOT EXISTS is safe for repeat deploys and does not erase existing orders.
+if DATABASE_URL:
+    init_db()
 
 def require_admin():
     supplied = request.headers.get('X-Admin-Key', '')
